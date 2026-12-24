@@ -10,7 +10,7 @@
 #include <malloc.h>
 #include <initializer_list>
 
-#define TDFPS_VERSION "v1.0"
+#define TDFPS_VERSION "v1.1"
 typedef uint8_t u8;
 
 // ---- log.cpp ----
@@ -45,6 +45,9 @@ extern int targetFps;                             // the Max frame rate picked i
 
 // ---- fpsoption.cpp ----
 void updateFpsChoice(u8* game);
+
+// ---- framelatency.cpp ----
+static struct ID3D11Device* volatile* const GAME_DEVICE = (struct ID3D11Device* volatile*)0x14139C8F8; // null until the game creates it
 
 // ---- gates.cpp ----
 extern u8* gatePage;

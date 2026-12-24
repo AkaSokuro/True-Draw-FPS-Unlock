@@ -32,6 +32,13 @@ static DWORD WINAPI init(void*) {
     // so wait up to 2 minutes for it.
     for (int i = 0; i < 1200 && !gameCodeReady(); i++) Sleep(100);
     if (!gameCodeReady()) { logf("unsupported game build (scheduler bytes differ after 120 s), nothing patched"); return 0; }
+    // The code is already readable while the game's static constructors run, and patching it then crashes in the
+    // game's copy protection. How early we load depends on the ASI loader's DLL name, so wait until the game has
+    // really started: its Direct3D device exists.
+    if (!*GAME_DEVICE) {
+        logf("loaded before the game started, waiting for its Direct3D device");
+        while (!*GAME_DEVICE) Sleep(100);
+    }
     installFrameLatency();
     if (!trampAlloc(0)) { logf("no memory near the game code for trampolines, nothing patched"); return 0; }
     if (!hookScheduler()) { logf("scheduler call NOT patched (bytes differ, another mod?), nothing patched"); return 0; }

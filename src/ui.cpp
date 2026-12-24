@@ -113,6 +113,28 @@ void updateUI(u8* game) {
     runUI(uiObj, uiFlow, uiAnimate, true);
 }
 
+// ---- Animations that end exactly on time ----
+// An animation (fade, colour change) that reaches its end keeps its final colour only if time is past the end, but it
+// counts as finished as soon as time reaches the end. If time lands exactly on the end, the final colour is lost until
+// the animation plays again: HUD parts stayed white. The game's own 16666 us steps never land there, but real time
+// does (12 frames at 120 FPS = 0.1 s). So an update that would land on the end goes slightly past it instead.
+static const uintptr_t ANIM_CALLS[] = {0x1401B32E9, 0x1401B3335}, FN_ANIM = 0x1401B1330;
+static const int64_t ANIM_PAST_END = 16; // microseconds; the game compares in 32-bit floats, so 1 is not enough
+typedef void(__fastcall* AnimFn)(u8* anim, u8 off, void* model, void* triggers, void* lists, int64_t* dt);
+static AnimFn animFn = (AnimFn)FN_ANIM;
+
+// anim: +18 time, +20 length (negative = none), both in microseconds. dt is the caller's copy for this animation only.
+static void __fastcall animHook(u8* anim, u8 off, void* model, void* triggers, void* lists, int64_t* dt) {
+    int64_t past = *(int64_t*)(anim + 0x18) + *dt - *(int64_t*)(anim + 0x20);
+    if (*(int64_t*)(anim + 0x20) > 0 && past >= 0 && past < ANIM_PAST_END) *dt += ANIM_PAST_END;
+    animFn(anim, off, model, triggers, lists, dt);
+}
+
 void installUI() {
-    if (optUI) logf("UI %s", redirectCall(CALL_UI, FN_UI, (void*)uiStepHook) ? "patched" : "NOT patched");
+    if (!optUI) return;
+    // Real-time UI updates need the animation fix, so it goes in first.
+    int n = 0;
+    for (uintptr_t site : ANIM_CALLS) n += redirectCall((u8*)site, FN_ANIM, (void*)animHook);
+    logf("UI animation ends patched (%d of 2 sites)", n);
+    logf("UI %s", n == 2 && redirectCall(CALL_UI, FN_UI, (void*)uiStepHook) ? "patched" : "NOT patched");
 }

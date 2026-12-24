@@ -6,8 +6,6 @@
 #include "tdfps.h"
 #include <d3d11.h>
 
-static ID3D11Device** const GAME_DEVICE = (ID3D11Device**)0x14139C8F8;
-
 static DWORD WINAPI limitQueue(void*) {
     for (ID3D11Device* last = nullptr;; Sleep(1000)) {
         ID3D11Device* dev = *GAME_DEVICE;
